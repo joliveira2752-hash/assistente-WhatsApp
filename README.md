@@ -29,9 +29,31 @@ Abra **http://localhost:3000** (usuário `admin`, senha do `PANEL_PASSWORD`):
 
 A sessão fica salva em `data/auth`, então não precisa escanear de novo ao reiniciar. Para trocar de número, use **Desconectar WhatsApp**.
 
-## Deixar ligado 24h
+## Colocar no ar 24h
 
-O assistente só responde enquanto o programa estiver rodando. Para deixar sempre ligado, rode em um servidor/VPS (ou um computador que fica ligado), por exemplo com o pm2:
+O assistente só responde enquanto o programa estiver rodando, conectado ao WhatsApp. Por isso ele precisa de uma hospedagem que **mantenha um programa Node.js ligado o tempo todo** e que **guarde arquivos** (a sessão do WhatsApp fica em `data/auth`).
+
+> ❌ **Vercel, Netlify e similares não funcionam**: elas ligam o código só por alguns segundos a cada acesso e apagam os arquivos. O resultado é o erro `500 FUNCTION_INVOCATION_FAILED`.
+
+### Railway (recomendado)
+
+1. Entre em https://railway.com e faça login com o GitHub.
+2. **New Project → Deploy from GitHub repo** → escolha `assistente-WhatsApp`.
+3. No serviço criado, abra a aba **Variables** e adicione:
+   | Variável | Valor |
+   |---|---|
+   | `ANTHROPIC_API_KEY` | sua chave da Anthropic |
+   | `PANEL_PASSWORD` | uma senha forte para o painel |
+   | `DATA_DIR` | `/data` |
+4. Crie o disco que guarda a sessão: clique com o botão direito no serviço (ou use o atalho `Ctrl/⌘ + K`) → **Attach volume** → em *Mount path* coloque `/data`.
+5. Na aba **Settings → Networking**, clique em **Generate Domain**. Esse é o endereço do seu painel.
+6. Abra o endereço, entre com usuário `admin` e a senha do `PANEL_PASSWORD`, e escaneie o QR code.
+
+O arquivo `railway.json` já configura o comando de início, a verificação de saúde (`/health`) e o reinício automático em caso de falha. Cada `git push` no GitHub publica a nova versão sozinho, e o WhatsApp continua conectado porque a sessão fica no volume.
+
+> Mantenha **1 réplica** só: duas cópias ligadas ao mesmo tempo derrubam a conexão do WhatsApp.
+
+### Servidor próprio (VPS) ou computador sempre ligado
 
 ```bash
 npm install -g pm2 && pm2 start npm --name assistente -- start && pm2 save

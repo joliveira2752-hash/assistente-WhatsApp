@@ -6,16 +6,21 @@ import { chatExists, getChat, getSettings, listChats, patchChat, updateSettings 
 import { connect, logout, sendText, state, usePairingCode } from "./whatsapp.js";
 
 const PORT = Number(process.env.PORT || 3000);
-const HOST = process.env.HOST || "127.0.0.1";
+// Em hospedagens (Railway etc.) o painel precisa escutar em 0.0.0.0
+const ON_PLATFORM = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT || process.env.RENDER);
+const HOST = process.env.HOST || (ON_PLATFORM ? "0.0.0.0" : "127.0.0.1");
 const PASSWORD = process.env.PANEL_PASSWORD;
 
 if (!PASSWORD || PASSWORD === "troque-esta-senha") {
-  console.error("Defina PANEL_PASSWORD no arquivo .env (quem acessa o painel controla seu WhatsApp).");
+  console.error("Defina a variável PANEL_PASSWORD (no .env ou nas variáveis da hospedagem). Quem acessa o painel controla seu WhatsApp.");
   process.exit(1);
 }
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// Verificação de saúde (sem senha) usada pela hospedagem
+app.get("/health", (req, res) => res.json({ ok: true }));
 
 // Autenticação básica (usuário: admin)
 app.use((req, res, next) => {

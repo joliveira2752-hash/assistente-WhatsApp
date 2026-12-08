@@ -2,7 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const DATA_DIR = path.resolve("data");
+// Em hospedagens (ex.: Railway) aponte DATA_DIR para o volume persistente
+export const DATA_DIR = path.resolve(process.env.DATA_DIR || "data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
