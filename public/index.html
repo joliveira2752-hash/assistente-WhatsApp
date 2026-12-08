@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de Atendimento</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1d2128; --muted:#6b7280; --line:#e5e7eb; --accent:#128c7e; --accent2:#e7f6f3; --warn:#b45309; --warnbg:#fef3c7; --bad:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1e24; --text:#e8eaed; --muted:#9aa0a6; --line:#2c323a; --accent:#25b39f; --accent2:#163a35; --warnbg:#3b2f12; --warn:#fbbf24; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  .pill { font-size:13px; padding:4px 10px; border-radius:999px; background:var(--line); }
+  .pill.ok { background:var(--accent2); color:var(--accent); }
+  nav { display:flex; gap:4px; padding:0 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  nav button { border:0; background:none; color:var(--muted); padding:10px 14px; font:inherit; cursor:pointer; border-bottom:2px solid transparent; }
+  nav button.active { color:var(--text); border-color:var(--accent); }
+  main { max-width:1200px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; }
+  .hidden { display:none !important; }
+  button.btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; cursor:pointer; }
+  button.btn.secondary { background:var(--line); color:var(--text); }
+  button.btn.danger { background:var(--bad); }
+  input, textarea { width:100%; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
+  textarea { resize:vertical; }
+  label { display:block; font-weight:600; margin:14px 0 6px; }
+  .hint { color:var(--muted); font-size:13px; font-weight:400; }
+  .row { display:flex; gap:10px; align-items:center; }
+  #qr { width:300px; height:300px; border-radius:8px; background:#fff; padding:8px; }
+  .connect { display:grid; grid-template-columns:auto 1fr; gap:28px; align-items:start; }
+  .connect ol { padding-left:20px; margin:0 0 16px; }
+  .code { font:600 28px ui-monospace, monospace; letter-spacing:4px; margin-top:10px; }
+  .chats { display:grid; grid-template-columns:320px 1fr; gap:16px; height:calc(100vh - 160px); }
+  .list { overflow:auto; padding:0; }
+  .item { padding:12px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item:hover, .item.sel { background:var(--accent2); }
+  .item .top { display:flex; justify-content:space-between; gap:8px; }
+  .item .name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .prev { color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .badge { font-size:11px; padding:1px 7px; border-radius:999px; background:var(--accent); color:#fff; }
+  .badge.warn { background:var(--warnbg); color:var(--warn); }
+  .conv { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+  .conv-head { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
+  .conv-head .who { flex:1; }
+  .msgs { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .msg { max-width:72%; padding:8px 12px; border-radius:10px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.customer { align-self:flex-start; background:var(--bg); border:1px solid var(--line); }
+  .msg.bot { align-self:flex-end; background:var(--accent2); }
+  .msg.human { align-self:flex-end; background:var(--warnbg); }
+  .msg small { display:block; color:var(--muted); font-size:11px; margin-top:3px; }
+  .composer { display:flex; gap:8px; padding:12px; border-top:1px solid var(--line); }
+  .empty { color:var(--muted); padding:30px; text-align:center; }
+  .switch { display:flex; align-items:center; gap:8px; font-weight:600; }
+  .err { color:var(--bad); margin-top:10px; }
+  @media (max-width:800px) { .chats, .connect { grid-template-columns:1fr; } .chats { height:auto; } .list { max-height:40vh; } .conv { height:70vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Assistente de Atendimento</h1>
+  <span id="statusPill" class="pill">…</span>
+</header>
+<nav>
+  <button data-tab="conexao" class="active">Conexão</button>
+  <button data-tab="conversas">Conversas</button>
+  <button data-tab="config">Configurações</button>
+</nav>
+<main>
+  <!-- CONEXÃO -->
+  <section id="tab-conexao" class="card">
+    <div id="connected" class="hidden">
+      <h2 style="margin-top:0">✅ WhatsApp conectado</h2>
+      <p>Número: <b id="meId"></b></p>
+      <p class="hint">O assistente já está respondendo seus clientes (se estiver ativado em Configurações).</p>
+      <button class="btn danger" id="logoutBtn">Desconectar WhatsApp</button>
+    </div>
+    <div id="waiting" class="connect hidden">
+      <img id="qr" alt="QR code">
+      <div>
+        <h2 style="margin-top:0">Conecte seu WhatsApp</h2>
+        <ol>
+          <li>Abra o WhatsApp no celular</li>
+          <li>Toque em <b>Configurações</b> (iPhone) ou <b>⋮</b> (Android) → <b>Aparelhos conectados</b></li>
+          <li>Toque em <b>Conectar um aparelho</b> e aponte a câmera para o QR code</li>
+        </ol>
+        <p class="hint">O QR code se renova sozinho a cada ~20 segundos.</p>
+        <label>Prefere um código em vez do QR? <span class="hint">Número com DDI e DDD</span></label>
+        <div class="row">
+          <input id="phone" placeholder="5511999998888" style="max-width:220px">
+          <button class="btn secondary" id="pairBtn">Gerar código</button>
+        </div>
+        <div id="pairing" class="code"></div>
+        <p class="hint" id="pairHint"></p>
+      </div>
+    </div>
+    <div id="connecting">Conectando ao WhatsApp…</div>
+    <div id="lastError" class="err"></div>
+  </section>
+
+  <!-- CONVERSAS -->
+  <section id="tab-conversas" class="hidden">
+    <div class="chats">
+      <div class="card list" id="chatList"><div class="empty">Nenhuma conversa ainda.</div></div>
+      <div class="card conv">
+        <div id="convEmpty" class="empty">Selecione uma conversa.</div>
+        <div id="convBox" class="hidden" style="display:flex;flex-direction:column;height:100%">
+          <div class="conv-head">
+            <div class="who"><b id="convName"></b><br><span class="hint" id="convPhone"></span></div>
+            <span id="convFlag"></span>
+            <button class="btn secondary" id="botToggle"></button>
+          </div>
+          <div class="msgs" id="msgs"></div>
+          <form class="composer" id="composer">
+            <input id="draft" placeholder="Responder como atendente (pausa o bot neste chat)…" autocomplete="off">
+            <button class="btn">Enviar</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIGURAÇÕES -->
+  <section id="tab-config" class="card hidden">
+    <form id="settingsForm">
+      <div class="switch"><input type="checkbox" id="botEnabled" style="width:auto"> <label for="botEnabled" style="margin:0">Assistente ativado (responder automaticamente)</label></div>
+      <label>Nome do negócio</label>
+      <input id="businessName">
+      <label>Instruções para o assistente <span class="hint">— tom de voz, o que pode ou não fazer</span></label>
+      <textarea id="instructions" rows="5"></textarea>
+      <label>Informações do negócio <span class="hint">— horários, endereço, produtos, preços, políticas, perguntas frequentes</span></label>
+      <textarea id="knowledge" rows="12"></textarea>
+      <div class="row" style="flex-wrap:wrap; gap:20px">
+        <div><label>Pausa após resposta manual <span class="hint">(minutos)</span></label><input id="humanPauseMinutes" type="number" min="0" style="width:140px"></div>
+        <div><label>Esperar antes de responder <span class="hint">(segundos)</span></label><input id="replyDelaySeconds" type="number" min="0" style="width:140px"></div>
+        <div><label>Mensagens de histórico</label><input id="historyLimit" type="number" min="1" style="width:140px"></div>
+        <div><label>&nbsp;</label><div class="switch"><input type="checkbox" id="ignoreGroups" style="width:auto"> <label for="ignoreGroups" style="margin:0;font-weight:400">Ignorar grupos</label></div></div>
+      </div>
+      <p><button class="btn">Salvar</button> <span id="saved" class="hint"></span></p>
+    </form>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = async (url, opts = {}) => {
+  const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const time = (t) => new Date(t).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+const ROLE = { customer: "Cliente", bot: "Assistente 🤖", human: "Você" };
+
+// Abas
+let tab = "conexao";
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll("main > section").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + tab));
+  if (tab === "config") loadSettings();
+  refresh();
+});
+
+// Conexão
+async function loadStatus() {
+  const s = await api("/api/status");
+  const pill = $("statusPill");
+  pill.textContent = { conectado: "Conectado", aguardando_qr: "Aguardando QR code", conectando: "Conectando…", desconectado: "Desconectado" }[s.status] || s.status;
+  pill.className = "pill" + (s.status === "conectado" ? " ok" : "");
+  $("connected").classList.toggle("hidden", s.status !== "conectado");
+  $("waiting").classList.toggle("hidden", s.status !== "aguardando_qr");
+  $("connecting").classList.toggle("hidden", s.status === "conectado" || s.status === "aguardando_qr");
+  if (s.qrDataUrl && $("qr").src !== s.qrDataUrl) $("qr").src = s.qrDataUrl;
+  $("pairing").textContent = s.pairingCode || "";
+  $("pairHint").textContent = s.pairingCode ? "No celular: Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone, e digite este código." : "";
+  $("meId").textContent = s.me ? s.me.id.split(":")[0].split("@")[0] + (s.me.name ? ` (${s.me.name})` : "") : "";
+  $("lastError").textContent = s.lastError || "";
+}
+$("pairBtn").onclick = async () => {
+  try { const r = await api("/api/pairing-code", { method: "POST", body: { phone: $("phone").value } }); $("pairing").textContent = r.code || "Gerando…"; }
+  catch (e) { alert(e.message); }
+};
+$("logoutBtn").onclick = async () => {
+  if (confirm("Desconectar este WhatsApp do assistente?")) await api("/api/logout", { method: "POST" });
+};
+
+// Conversas
+let current = null;
+async function loadChats() {
+  const list = await api("/api/chats");
+  $("chatList").innerHTML = list.length ? list.map((c) => {
+    const paused = c.pausedUntil > Date.now();
+    const flag = c.needsHuman ? '<span class="badge warn">precisa de atendente</span>' : paused ? '<span class="badge warn">bot pausado</span>' : "";
+    return `<div class="item ${c.jid === current ? "sel" : ""}" data-jid="${esc(c.jid)}">
+      <div class="top"><span class="name">${esc(c.name || c.phone || c.jid.split("@")[0])}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div>
+      <div class="prev">${c.lastMessage ? esc((c.lastMessage.role !== "customer" ? "↩ " : "") + c.lastMessage.text) : ""}</div>
+      ${flag}</div>`;
+  }).join("") : '<div class="empty">Nenhuma conversa ainda. Quando um cliente mandar mensagem, ela aparece aqui.</div>';
+  $("chatList").querySelectorAll(".item").forEach((el) => el.onclick = () => { current = el.dataset.jid; loadChats(); loadConv(true); });
+}
+async function loadConv(scroll) {
+  if (!current) return;
+  const c = await api("/api/chats/" + encodeURIComponent(current));
+  $("convEmpty").classList.add("hidden");
+  $("convBox").classList.remove("hidden");
+  $("convName").textContent = c.name || c.phone || c.jid.split("@")[0];
+  $("convPhone").textContent = c.phone ? "+" + c.phone : "";
+  const botOn = !(c.pausedUntil > Date.now()) && !c.needsHuman;
+  $("convFlag").innerHTML = c.needsHuman ? '<span class="badge warn">precisa de atendente</span>' : !botOn ? `<span class="badge warn">bot pausado até ${time(c.pausedUntil)}</span>` : "";
+  $("botToggle").textContent = botOn ? "Pausar bot neste chat" : "Reativar bot";
+  $("botToggle").onclick = async () => { await api(`/api/chats/${encodeURIComponent(current)}/bot`, { method: "POST", body: { on: !botOn } }); loadConv(); loadChats(); };
+  const box = $("msgs");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML = c.messages.map((m) => `<div class="msg ${m.role}">${esc(m.text)}<small>${ROLE[m.role]} · ${time(m.at)}</small></div>`).join("");
+  if (scroll || atBottom) box.scrollTop = box.scrollHeight;
+}
+$("composer").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("draft").value.trim();
+  if (!text || !current) return;
+  try { await api(`/api/chats/${encodeURIComponent(current)}/send`, { method: "POST", body: { text } }); $("draft").value = ""; loadConv(true); loadChats(); }
+  catch (err) { alert(err.message); }
+};
+
+// Configurações
+const FIELDS = ["botEnabled", "businessName", "instructions", "knowledge", "humanPauseMinutes", "replyDelaySeconds", "historyLimit", "ignoreGroups"];
+async function loadSettings() {
+  const s = await api("/api/settings");
+  for (const f of FIELDS) { const el = $(f); if (el.type === "checkbox") el.checked = s[f]; else el.value = s[f]; }
+}
+$("settingsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = {};
+  for (const f of FIELDS) { const el = $(f); body[f] = el.type === "checkbox" ? el.checked : el.value; }
+  await api("/api/settings", { method: "PUT", body });
+  $("saved").textContent = "Salvo ✓"; setTimeout(() => $("saved").textContent = "", 2000);
+};
+
+async function refresh() {
+  try {
+    await loadStatus();
+    if (tab === "conversas") { await loadChats(); await loadConv(); }
+  } catch (e) { console.error(e); }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
