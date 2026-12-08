@@ -27,10 +27,6 @@
   label { display:block; font-weight:600; margin:14px 0 6px; }
   .hint { color:var(--muted); font-size:13px; font-weight:400; }
   .row { display:flex; gap:10px; align-items:center; }
-  #qr { width:300px; height:300px; border-radius:8px; background:#fff; padding:8px; }
-  .connect { display:grid; grid-template-columns:auto 1fr; gap:28px; align-items:start; }
-  .connect ol { padding-left:20px; margin:0 0 16px; }
-  .code { font:600 28px ui-monospace, monospace; letter-spacing:4px; margin-top:10px; }
   .chats { display:grid; grid-template-columns:320px 1fr; gap:16px; height:calc(100vh - 160px); }
   .list { overflow:auto; padding:0; }
   .item { padding:12px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
@@ -53,6 +49,12 @@
   .empty { color:var(--muted); padding:30px; text-align:center; }
   .switch { display:flex; align-items:center; gap:8px; font-weight:600; }
   .err { color:var(--bad); margin-top:10px; }
+  .check { list-style:none; padding:0; margin:0 0 10px; }
+  .check li { padding:4px 0; }
+  .copy { display:flex; gap:8px; }
+  .copy input { font-family:ui-monospace, monospace; font-size:13px; }
+  #login { max-width:380px; margin:12vh auto; }
+  .steps li { margin-bottom:8px; }
   @media (max-width:800px) { .chats, .connect { grid-template-columns:1fr; } .chats { height:auto; } .list { max-height:40vh; } .conv { height:70vh; } }
 </style>
 </head>
@@ -60,42 +62,45 @@
 <header>
   <h1>🤖 Assistente de Atendimento</h1>
   <span id="statusPill" class="pill">…</span>
+  <button class="btn secondary" id="logoutBtn" style="padding:5px 12px">Sair</button>
 </header>
+<section id="login" class="card hidden">
+  <h2 style="margin-top:0">Entrar no painel</h2>
+  <form id="loginForm">
+    <label>Senha <span class="hint">(variável PANEL_PASSWORD na Vercel)</span></label>
+    <input id="password" type="password" autocomplete="current-password" autofocus>
+    <p><button class="btn">Entrar</button></p>
+    <div id="loginErr" class="err"></div>
+  </form>
+</section>
+<div id="app" class="hidden">
 <nav>
-  <button data-tab="conexao" class="active">Conexão</button>
+  <button data-tab="conexao" class="active">Status</button>
   <button data-tab="conversas">Conversas</button>
   <button data-tab="config">Configurações</button>
 </nav>
 <main>
-  <!-- CONEXÃO -->
+  <!-- STATUS -->
   <section id="tab-conexao" class="card">
-    <div id="connected" class="hidden">
-      <h2 style="margin-top:0">✅ WhatsApp conectado</h2>
-      <p>Número: <b id="meId"></b></p>
-      <p class="hint">O assistente já está respondendo seus clientes (se estiver ativado em Configurações).</p>
-      <button class="btn danger" id="logoutBtn">Desconectar WhatsApp</button>
-    </div>
-    <div id="waiting" class="connect hidden">
-      <img id="qr" alt="QR code">
-      <div>
-        <h2 style="margin-top:0">Conecte seu WhatsApp</h2>
-        <ol>
-          <li>Abra o WhatsApp no celular</li>
-          <li>Toque em <b>Configurações</b> (iPhone) ou <b>⋮</b> (Android) → <b>Aparelhos conectados</b></li>
-          <li>Toque em <b>Conectar um aparelho</b> e aponte a câmera para o QR code</li>
-        </ol>
-        <p class="hint">O QR code se renova sozinho a cada ~20 segundos.</p>
-        <label>Prefere um código em vez do QR? <span class="hint">Número com DDI e DDD</span></label>
-        <div class="row">
-          <input id="phone" placeholder="5511999998888" style="max-width:220px">
-          <button class="btn secondary" id="pairBtn">Gerar código</button>
-        </div>
-        <div id="pairing" class="code"></div>
-        <p class="hint" id="pairHint"></p>
-      </div>
-    </div>
-    <div id="connecting">Conectando ao WhatsApp…</div>
-    <div id="lastError" class="err"></div>
+    <div id="phoneBox"></div>
+    <h3>Configuração</h3>
+    <ul class="check" id="envList"></ul>
+    <div id="phoneError" class="err"></div>
+    <h3>Endereço do webhook <span class="hint">— cole no painel da Meta (WhatsApp → Configuração)</span></h3>
+    <div class="copy"><input id="webhookUrl" readonly><button class="btn secondary" id="copyBtn" type="button">Copiar</button></div>
+    <details style="margin-top:20px">
+      <summary><b>Passo a passo para conectar o WhatsApp</b></summary>
+      <ol class="steps">
+        <li>Em <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, crie um app do tipo <b>Empresa/Business</b> e adicione o produto <b>WhatsApp</b>.</li>
+        <li>Em <b>WhatsApp → Configuração da API</b>, copie o <b>ID do número de telefone</b> para a variável <code>WHATSAPP_PHONE_NUMBER_ID</code> na Vercel. Para testar, adicione o seu celular em "Para" (lista de números de teste).</li>
+        <li>Gere um token permanente: <b>Configurações do negócio → Usuários do sistema</b> → crie um usuário Admin → <b>Gerar token</b> com as permissões <code>whatsapp_business_messaging</code> e <code>whatsapp_business_management</code>. Coloque em <code>WHATSAPP_TOKEN</code>.</li>
+        <li>Em <b>Configurações do app → Básico</b>, copie a <b>Chave secreta do app</b> para <code>WHATSAPP_APP_SECRET</code>.</li>
+        <li>Invente uma senha qualquer para <code>WHATSAPP_VERIFY_TOKEN</code>.</li>
+        <li>Em <b>WhatsApp → Configuração</b>, no <b>Webhook</b>: cole o endereço acima em "URL de retorno de chamada", o mesmo <code>WHATSAPP_VERIFY_TOKEN</code> em "Verificar token", clique em <b>Verificar e salvar</b> e depois assine o campo <b>messages</b>.</li>
+        <li>Mande uma mensagem do seu celular para o número do WhatsApp do app. Ela aparece em <b>Conversas</b> e o assistente responde.</li>
+      </ol>
+      <p class="hint">Depois de mudar variáveis na Vercel, faça um <b>Redeploy</b> para elas valerem.</p>
+    </details>
   </section>
 
   <!-- CONVERSAS -->
@@ -131,24 +136,37 @@
       <label>Informações do negócio <span class="hint">— horários, endereço, produtos, preços, políticas, perguntas frequentes</span></label>
       <textarea id="knowledge" rows="12"></textarea>
       <div class="row" style="flex-wrap:wrap; gap:20px">
-        <div><label>Pausa após resposta manual <span class="hint">(minutos)</span></label><input id="humanPauseMinutes" type="number" min="0" style="width:140px"></div>
+        <div><label>Pausa após responder pelo painel <span class="hint">(minutos)</span></label><input id="humanPauseMinutes" type="number" min="0" style="width:140px"></div>
         <div><label>Esperar antes de responder <span class="hint">(segundos)</span></label><input id="replyDelaySeconds" type="number" min="0" style="width:140px"></div>
         <div><label>Mensagens de histórico</label><input id="historyLimit" type="number" min="1" style="width:140px"></div>
-        <div><label>&nbsp;</label><div class="switch"><input type="checkbox" id="ignoreGroups" style="width:auto"> <label for="ignoreGroups" style="margin:0;font-weight:400">Ignorar grupos</label></div></div>
       </div>
       <p><button class="btn">Salvar</button> <span id="saved" class="hint"></span></p>
     </form>
   </section>
 </main>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
+let password = localStorage.getItem("panelPassword") || "";
 const api = async (url, opts = {}) => {
-  const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const r = await fetch(url, { ...opts, headers: { "Content-Type": "application/json", Authorization: "Bearer " + password }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { showLogin("Senha incorreta"); throw new Error("Senha incorreta"); }
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
 };
+function showLogin(msg) {
+  $("app").classList.add("hidden"); $("login").classList.remove("hidden");
+  $("loginErr").textContent = password && msg ? msg : "";
+}
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  password = $("password").value;
+  try { await api("/api/status"); localStorage.setItem("panelPassword", password); $("login").classList.add("hidden"); $("app").classList.remove("hidden"); refresh(); }
+  catch (err) { $("loginErr").textContent = err.message; }
+};
+$("logoutBtn").onclick = () => { localStorage.removeItem("panelPassword"); password = ""; showLogin(); };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const time = (t) => new Date(t).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
 const ROLE = { customer: "Cliente", bot: "Assistente 🤖", human: "Você" };
@@ -163,28 +181,29 @@ document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
   refresh();
 });
 
-// Conexão
+// Status
+const ENV_LABELS = {
+  ANTHROPIC_API_KEY: "Chave do Claude (ANTHROPIC_API_KEY)",
+  WHATSAPP_TOKEN: "Token do WhatsApp (WHATSAPP_TOKEN)",
+  WHATSAPP_PHONE_NUMBER_ID: "ID do número (WHATSAPP_PHONE_NUMBER_ID)",
+  WHATSAPP_VERIFY_TOKEN: "Token de verificação do webhook (WHATSAPP_VERIFY_TOKEN)",
+  WHATSAPP_APP_SECRET: "Chave secreta do app da Meta (WHATSAPP_APP_SECRET)",
+  REDIS: "Banco de dados Upstash Redis (Storage na Vercel)",
+};
 async function loadStatus() {
   const s = await api("/api/status");
+  const ok = Object.values(s.env).every(Boolean) && s.phone;
   const pill = $("statusPill");
-  pill.textContent = { conectado: "Conectado", aguardando_qr: "Aguardando QR code", conectando: "Conectando…", desconectado: "Desconectado" }[s.status] || s.status;
-  pill.className = "pill" + (s.status === "conectado" ? " ok" : "");
-  $("connected").classList.toggle("hidden", s.status !== "conectado");
-  $("waiting").classList.toggle("hidden", s.status !== "aguardando_qr");
-  $("connecting").classList.toggle("hidden", s.status === "conectado" || s.status === "aguardando_qr");
-  if (s.qrDataUrl && $("qr").src !== s.qrDataUrl) $("qr").src = s.qrDataUrl;
-  $("pairing").textContent = s.pairingCode || "";
-  $("pairHint").textContent = s.pairingCode ? "No celular: Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone, e digite este código." : "";
-  $("meId").textContent = s.me ? s.me.id.split(":")[0].split("@")[0] + (s.me.name ? ` (${s.me.name})` : "") : "";
-  $("lastError").textContent = s.lastError || "";
+  pill.textContent = ok ? "Conectado" : "Configuração pendente";
+  pill.className = "pill" + (ok ? " ok" : "");
+  $("envList").innerHTML = Object.entries(s.env).map(([k, v]) => `<li>${v ? "✅" : "❌"} ${esc(ENV_LABELS[k] || k)}</li>`).join("");
+  $("phoneBox").innerHTML = s.phone
+    ? `<h2 style="margin-top:0">✅ WhatsApp conectado</h2><p>Número: <b>${esc(s.phone.display_phone_number)}</b>${s.phone.verified_name ? ` — ${esc(s.phone.verified_name)}` : ""}</p>`
+    : `<h2 style="margin-top:0">Conecte seu WhatsApp</h2><p class="hint">Preencha as variáveis abaixo na Vercel (Settings → Environment Variables) e faça um Redeploy. Veja o passo a passo no fim da página.</p>`;
+  $("phoneError").textContent = s.phoneError ? "Erro do WhatsApp: " + s.phoneError : "";
+  if ($("webhookUrl").value !== s.webhookUrl) $("webhookUrl").value = s.webhookUrl;
 }
-$("pairBtn").onclick = async () => {
-  try { const r = await api("/api/pairing-code", { method: "POST", body: { phone: $("phone").value } }); $("pairing").textContent = r.code || "Gerando…"; }
-  catch (e) { alert(e.message); }
-};
-$("logoutBtn").onclick = async () => {
-  if (confirm("Desconectar este WhatsApp do assistente?")) await api("/api/logout", { method: "POST" });
-};
+$("copyBtn").onclick = () => { navigator.clipboard.writeText($("webhookUrl").value); $("copyBtn").textContent = "Copiado ✓"; setTimeout(() => $("copyBtn").textContent = "Copiar", 1500); };
 
 // Conversas
 let current = null;
@@ -193,24 +212,24 @@ async function loadChats() {
   $("chatList").innerHTML = list.length ? list.map((c) => {
     const paused = c.pausedUntil > Date.now();
     const flag = c.needsHuman ? '<span class="badge warn">precisa de atendente</span>' : paused ? '<span class="badge warn">bot pausado</span>' : "";
-    return `<div class="item ${c.jid === current ? "sel" : ""}" data-jid="${esc(c.jid)}">
-      <div class="top"><span class="name">${esc(c.name || c.phone || c.jid.split("@")[0])}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div>
-      <div class="prev">${c.lastMessage ? esc((c.lastMessage.role !== "customer" ? "↩ " : "") + c.lastMessage.text) : ""}</div>
+    return `<div class="item ${c.waId === current ? "sel" : ""}" data-id="${esc(c.waId)}">
+      <div class="top"><span class="name">${esc(c.name || "+" + c.waId)}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div>
+      <div class="prev">${c.lastText ? esc((c.lastRole !== "customer" ? "↩ " : "") + c.lastText) : ""}</div>
       ${flag}</div>`;
   }).join("") : '<div class="empty">Nenhuma conversa ainda. Quando um cliente mandar mensagem, ela aparece aqui.</div>';
-  $("chatList").querySelectorAll(".item").forEach((el) => el.onclick = () => { current = el.dataset.jid; loadChats(); loadConv(true); });
+  $("chatList").querySelectorAll(".item").forEach((el) => el.onclick = async () => { current = el.dataset.id; await loadConv(true); loadChats(); });
 }
 async function loadConv(scroll) {
   if (!current) return;
-  const c = await api("/api/chats/" + encodeURIComponent(current));
+  const c = await api("/api/chat?id=" + encodeURIComponent(current));
   $("convEmpty").classList.add("hidden");
   $("convBox").classList.remove("hidden");
-  $("convName").textContent = c.name || c.phone || c.jid.split("@")[0];
-  $("convPhone").textContent = c.phone ? "+" + c.phone : "";
+  $("convName").textContent = c.name || "+" + c.waId;
+  $("convPhone").textContent = "+" + c.waId;
   const botOn = !(c.pausedUntil > Date.now()) && !c.needsHuman;
   $("convFlag").innerHTML = c.needsHuman ? '<span class="badge warn">precisa de atendente</span>' : !botOn ? `<span class="badge warn">bot pausado até ${time(c.pausedUntil)}</span>` : "";
   $("botToggle").textContent = botOn ? "Pausar bot neste chat" : "Reativar bot";
-  $("botToggle").onclick = async () => { await api(`/api/chats/${encodeURIComponent(current)}/bot`, { method: "POST", body: { on: !botOn } }); loadConv(); loadChats(); };
+  $("botToggle").onclick = async () => { await api(`/api/chat?id=${encodeURIComponent(current)}`, { method: "POST", body: { action: "bot", on: !botOn } }); loadConv(); loadChats(); };
   const box = $("msgs");
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   box.innerHTML = c.messages.map((m) => `<div class="msg ${m.role}">${esc(m.text)}<small>${ROLE[m.role]} · ${time(m.at)}</small></div>`).join("");
@@ -220,12 +239,12 @@ $("composer").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("draft").value.trim();
   if (!text || !current) return;
-  try { await api(`/api/chats/${encodeURIComponent(current)}/send`, { method: "POST", body: { text } }); $("draft").value = ""; loadConv(true); loadChats(); }
+  try { await api(`/api/chat?id=${encodeURIComponent(current)}`, { method: "POST", body: { action: "send", text } }); $("draft").value = ""; loadConv(true); loadChats(); }
   catch (err) { alert(err.message); }
 };
 
 // Configurações
-const FIELDS = ["botEnabled", "businessName", "instructions", "knowledge", "humanPauseMinutes", "replyDelaySeconds", "historyLimit", "ignoreGroups"];
+const FIELDS = ["botEnabled", "businessName", "instructions", "knowledge", "humanPauseMinutes", "replyDelaySeconds", "historyLimit"];
 async function loadSettings() {
   const s = await api("/api/settings");
   for (const f of FIELDS) { const el = $(f); if (el.type === "checkbox") el.checked = s[f]; else el.value = s[f]; }
@@ -239,13 +258,14 @@ $("settingsForm").onsubmit = async (e) => {
 };
 
 async function refresh() {
+  if (!password || $("app").classList.contains("hidden")) return;
   try {
-    await loadStatus();
+    if (tab === "conexao") await loadStatus();
     if (tab === "conversas") { await loadChats(); await loadConv(); }
   } catch (e) { console.error(e); }
 }
-refresh();
-setInterval(refresh, 3000);
+if (password) { $("app").classList.remove("hidden"); refresh(); } else showLogin();
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 </script>
 </body>
 </html>
