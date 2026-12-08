@@ -62,7 +62,7 @@
 <header>
   <h1>🤖 Assistente de Atendimento</h1>
   <span id="statusPill" class="pill">…</span>
-  <button class="btn secondary" id="logoutBtn" style="padding:5px 12px">Sair</button>
+  <button class="btn secondary hidden" id="logoutBtn" style="padding:5px 12px">Sair</button>
 </header>
 <section id="login" class="card hidden">
   <h2 style="margin-top:0">Entrar no painel</h2>
@@ -163,10 +163,11 @@ function showLogin(msg) {
 $("loginForm").onsubmit = async (e) => {
   e.preventDefault();
   password = $("password").value;
-  try { await api("/api/status"); localStorage.setItem("panelPassword", password); $("login").classList.add("hidden"); $("app").classList.remove("hidden"); refresh(); }
+  try { await api("/api/status"); localStorage.setItem("panelPassword", password); showApp(); refresh(); }
   catch (err) { $("loginErr").textContent = err.message; }
 };
 $("logoutBtn").onclick = () => { localStorage.removeItem("panelPassword"); password = ""; showLogin(); };
+function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("logoutBtn").classList.toggle("hidden", !password); }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const time = (t) => new Date(t).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
 const ROLE = { customer: "Cliente", bot: "Assistente 🤖", human: "Você" };
@@ -258,13 +259,14 @@ $("settingsForm").onsubmit = async (e) => {
 };
 
 async function refresh() {
-  if (!password || $("app").classList.contains("hidden")) return;
+  if ($("app").classList.contains("hidden")) return;
   try {
     if (tab === "conexao") await loadStatus();
     if (tab === "conversas") { await loadChats(); await loadConv(); }
   } catch (e) { console.error(e); }
 }
-if (password) { $("app").classList.remove("hidden"); refresh(); } else showLogin();
+// Abre direto; só mostra a tela de senha se a Vercel tiver PANEL_PASSWORD configurada
+api("/api/status").then(() => { showApp(); refresh(); }).catch(() => { if ($("login").classList.contains("hidden")) { showApp(); refresh(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 </script>
 </body>

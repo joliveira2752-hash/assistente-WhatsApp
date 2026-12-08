@@ -14,14 +14,14 @@ Cliente manda mensagem → Meta chama /api/webhook na Vercel → Claude gera a r
 - **Você assume quando quiser**: ao responder pelo painel, o bot fica pausado naquela conversa (60 min por padrão)
 - **Transferência para humano**: quando o cliente pede um atendente ou a IA não sabe responder, a conversa fica marcada como *precisa de atendente* e o bot para nela
 - Agrupa mensagens seguidas do cliente, marca como lida e mostra "digitando…"
-- Painel protegido por senha
+- Painel sem login por padrão (senha opcional, veja abaixo)
 
 ## Colocar no ar (Vercel)
 
 ### 1. Projeto na Vercel
 1. Em https://vercel.com → **Add New → Project** → importe o repositório `assistente-WhatsApp` do GitHub → **Deploy**.
 2. No projeto, abra **Storage → Create Database → Upstash (Redis)** → crie no plano gratuito e conecte ao projeto. As variáveis do banco são criadas sozinhas.
-3. Em **Settings → Environment Variables**, adicione `ANTHROPIC_API_KEY` (chave em https://platform.claude.com) e `PANEL_PASSWORD` (a senha do painel).
+3. Em **Settings → Environment Variables**, adicione `ANTHROPIC_API_KEY` (chave em https://platform.claude.com).
 
 ### 2. App na Meta
 1. Em https://developers.facebook.com/apps → **Criar app** → tipo **Empresa/Business** → adicione o produto **WhatsApp**.
@@ -35,7 +35,7 @@ Cliente manda mensagem → Meta chama /api/webhook na Vercel → Claude gera a r
 6. Na Vercel, vá em **Deployments → ⋯ → Redeploy** para as variáveis valerem.
 
 ### 3. Ligar o webhook
-1. Abra o painel (`https://SEU-PROJETO.vercel.app`), entre com a senha e vá na aba **Status**: todos os itens devem estar ✅. Copie o **endereço do webhook**.
+1. Abra o painel (`https://SEU-PROJETO.vercel.app`) e vá na aba **Status**: todos os itens devem estar ✅. Copie o **endereço do webhook**.
 2. Na Meta, em **WhatsApp → Configuração → Webhook → Editar**:
    - **URL de retorno de chamada**: o endereço copiado (`https://SEU-PROJETO.vercel.app/api/webhook`)
    - **Verificar token**: o mesmo valor de `WHATSAPP_VERIFY_TOKEN`
@@ -44,6 +44,12 @@ Cliente manda mensagem → Meta chama /api/webhook na Vercel → Claude gera a r
 
 ### Usar o seu número de verdade
 Depois de testar, em **WhatsApp → Configuração da API → Adicionar número de telefone** você registra o número da empresa. Ele precisa poder receber SMS/ligação para o código de verificação. A Meta também permite usar o mesmo número no app **WhatsApp Business** do celular ao mesmo tempo (recurso "coexistência"), com algumas limitações.
+
+## Senha do painel (opcional)
+
+Por padrão o painel abre direto, sem login. **Atenção:** assim, qualquer pessoa que descobrir o endereço consegue ler as conversas, responder como se fosse você e mudar as instruções do assistente.
+
+Para proteger, crie na Vercel a variável `PANEL_PASSWORD` com a senha que quiser e faça um **Redeploy**. A partir daí o painel pede essa senha. Para tirar de novo, apague a variável e faça outro Redeploy.
 
 ## Regras do WhatsApp que valem aqui
 
